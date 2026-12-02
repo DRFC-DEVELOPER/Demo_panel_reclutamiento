@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Barlow+Condensed:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-/* ===================== CONFIGURACIÓN =====================--- */
+/* ===================== CONFIGURACIÓN ===================== */
 /* Ajusta estos 4 valores antes de usar el panel. */
 </style>
 <script>
@@ -34,6 +34,7 @@ const CONFIG = {
   // Debe ser un nodo "Webhook" (no "Form Trigger") que reciba JSON: { folio, fecha, hora }
   // y esté conectado al mismo Code (conversión de fecha) + Google Calendar que ya tienes.
   WEBHOOK_AGENDAR_URL: "https://n8n-nqfa.srv1936279.hstgr.cloud/webhook/agendar-entrevista-panel",
+  WEBHOOK_RESPONDER_URL: "https://n8n-nqfa.srv1936279.hstgr.cloud/webhook/responder-candidato-panel",
   // Clave secreta: debe ser la misma que está en el nodo "Validar y preparar" del flujo de n8n.
   WEBHOOK_CLAVE: "2464618cc07797b0f5f2102d"
 };
@@ -421,7 +422,7 @@ html { -webkit-text-size-adjust: 100%; }
   #sidebar .sb-brand, #sidebar .sb-art, #sidebar a.sb-item { display: none; }
   .sb-nav { flex-direction: row; width: 100%; margin: 0; gap: 2px; overflow-x: auto; scrollbar-width: none; }
   .sb-nav::-webkit-scrollbar { display: none; }
-  .sb-item { flex: 1 1 0; min-width: 56px; flex-direction: column; justify-content: center; gap: 3px; padding: 8px 2px; min-height: 52px; font-size: 10px; letter-spacing: -.1px;
+  .sb-item { flex: 1 1 0; min-width: 48px; flex-direction: column; justify-content: center; gap: 3px; padding: 8px 2px; min-height: 52px; font-size: 10px; letter-spacing: -.1px;
     text-align: center; white-space: nowrap; position: relative; border-radius: 14px; }
   .sb-item .sb-ico svg { width: 20px; height: 20px; }
   .sb-item .sb-count { position: absolute; top: 2px; right: 50%; margin: 0 -27px 0 0; min-width: 17px; height: 17px; padding: 0 4px; font-size: 10px; }
@@ -501,6 +502,46 @@ html { -webkit-text-size-adjust: 100%; }
   .datos { grid-template-columns: 1fr; width: 100%; }
   .perfil-info { width: 100%; }
 }
+
+/* ===================== CONVERSACIONES CON UNA PERSONA ===================== */
+.bandeja { display: grid; grid-template-columns: 350px minmax(0, 1fr); gap: 18px; align-items: start; }
+.lista-conv { padding: 12px; max-height: calc(100vh - 220px); overflow-y: auto; }
+.conv-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; background: transparent; padding: 12px; border-radius: 16px; cursor: pointer; font: inherit; color: var(--tinta); }
+.conv-item:hover { background: var(--lila-50); } .conv-item.activo { background: var(--lila-100); }
+.conv-av { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px; color: var(--lila-700); background: linear-gradient(145deg, #f3f7fa, #d3dee6); }
+.conv-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.conv-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.conv-top strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .conv-hora { font-size: 11.5px; white-space: nowrap; color: var(--tinta-suave); }
+.conv-sub { font-size: 12px; color: var(--tinta-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv-ult { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv-n { flex: none; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--ambar-500); color: #273847; font-size: 12px; font-weight: 600; display: grid; place-items: center; }
+.conv-n.esp { background: var(--rojo-500); color: #fff; }
+.hilo { padding: 0; overflow: hidden; display: flex; flex-direction: column; min-height: 480px; }
+.hilo-cab { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--lila-100); flex-wrap: wrap; }
+.hilo-cab .quien { flex: 1; min-width: 170px; } .hilo-cab .quien strong { font-size: 15px; display: block; } .hilo-cab .quien span { font-size: 12.5px; color: var(--tinta-suave); }
+.hilo-acc { display: flex; gap: 8px; flex-wrap: wrap; }
+.mensajes { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; max-height: 52vh; min-height: 260px; background: var(--lila-50); }
+.msg { max-width: 78%; display: flex; flex-direction: column; gap: 2px; }
+.msg-c { padding: 9px 13px; border-radius: 16px; font-size: 14px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-h { font-size: 11px; color: var(--tinta-suave); padding: 0 6px; }
+.msg.candidato { align-self: flex-start; } .msg.candidato .msg-c { background: #fff; border-top-left-radius: 4px; box-shadow: 0 1px 2px rgba(0,30,44,.08); }
+.msg.reclutadora { align-self: flex-end; align-items: flex-end; } .msg.reclutadora .msg-c { background: var(--lila-600); color: #fff; border-top-right-radius: 4px; }
+.msg.bot { align-self: center; align-items: center; max-width: 90%; } .msg.bot .msg-c { background: var(--lila-100); color: var(--tinta-suave); font-size: 12.5px; padding: 6px 12px; }
+.compositor { border-top: 1px solid var(--lila-100); padding: 12px 14px 14px; }
+.fila-env { display: flex; gap: 10px; align-items: flex-end; }
+.compositor textarea { flex: 1; min-height: 44px; max-height: 140px; resize: vertical; }
+.ventana-nota { font-size: 12px; color: var(--tinta-suave); margin: 8px 4px 0; }
+.ventana-cerrada { background: var(--ambar-100); color: var(--ambar-700); border-radius: 14px; padding: 12px 14px; font-size: 13px; line-height: 1.45; }
+.err-msg { margin: 8px 4px 0; color: var(--rojo-700); font-size: 13px; }
+.hilo-vacio { display: grid; place-items: center; text-align: center; padding: 80px 20px; color: var(--tinta-suave); gap: 10px; } .hilo-vacio svg { width: 40px; height: 40px; opacity: .6; }
+.lista-vacia { padding: 34px 16px; text-align: center; color: var(--tinta-suave); font-size: 13.5px; line-height: 1.5; }
+.btn-volver-conv { display: none; }
+@media (max-width: 960px) {
+  .bandeja { grid-template-columns: 1fr; }
+  .bandeja.con-hilo .lista-conv { display: none; } .bandeja:not(.con-hilo) .hilo { display: none; }
+  .btn-volver-conv { display: inline-flex; } .lista-conv { max-height: none; } .mensajes { max-height: 46vh; } .msg { max-width: 88%; }
+  .sb-item { min-width: 48px; }
+}
 </style>
 </head>
 <body>
@@ -569,6 +610,8 @@ const state = {
   ultimoRefrescoCompleto: 0,
   cvCache: {},
   vacanteSel: null,
+  bandeja: { cargada: false, abiertas: 0, conPendientes: 0, sinLeer: 0, ultimoId: null, lista: [], faltan: false, error: null },
+  convSel: null, conv: null, borradorMsg: "", enviandoMsg: false, errorMsg: "",
   vacantesDetalle: {},
   detalleVacErr: null,
   guardandoVac: false,
@@ -671,7 +714,7 @@ function actualizarEncabezado() {
 function actualizarCampana() {
   if (!state.vistos) return;
   const { nuevos, pendientes } = avisosTotales();
-  const n = nuevos.length + pendientes.length;
+  const n = nuevos.length + pendientes.length + (state.bandeja.conPendientes || 0);
   const badge = document.getElementById("campana-badge");
   badge.style.display = n ? "block" : "none";
   badge.textContent = n > 99 ? "99+" : String(n);
@@ -692,12 +735,13 @@ function pintarPanelAviso() {
   cont.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--color-divider)">
       <strong style="font-family:var(--font-heading);font-size:16px;white-space:nowrap">Avisos</strong>
       ${nuevos.length ? `<button class="btn btn-ghost" id="btn-marcar-vistos" style="font-size:13px">Marcar nuevos como vistos</button>` : ""}</div>
+    ${state.bandeja.conPendientes ? `<div class="muted" style="padding:9px 14px 5px;font-size:11.5px;text-transform:uppercase;letter-spacing:.08em">Quieren hablar con una persona (${state.bandeja.conPendientes})</div><button class="aviso-item" data-ir="conversaciones"><strong>Conversaciones</strong><div class="muted" style="font-size:13px">${state.bandeja.sinLeer} ${state.bandeja.sinLeer === 1 ? "mensaje sin leer" : "mensajes sin leer"} · toca para contestar</div></button>` : ""}
     ${seccion("Candidatos nuevos", nuevos, c => hace(c.ts))}
     ${seccion(`Pendientes de revisar · más de ${dias} días`, pendientes, c => `hace ${diasSinRevisar(c)} días`)}
-    ${(!nuevos.length && !pendientes.length) ? `<div class="muted" style="padding:16px 14px;font-size:13.5px">No hay avisos.</div>` : ""}`;
-  cont.querySelectorAll(".aviso-item").forEach(el => el.onclick = () => { cerrarCampana(); abrir(Number(el.dataset.folio)); });
+    ${(!nuevos.length && !pendientes.length && !state.bandeja.conPendientes) ? `<div class="muted" style="padding:16px 14px;font-size:13.5px">No hay avisos.</div>` : ""}`;
+  cont.querySelectorAll(".aviso-item").forEach(el => el.onclick = () => { cerrarCampana(); if (el.dataset.ir) irA(el.dataset.ir); else abrir(Number(el.dataset.folio)); });
   const todos = document.getElementById("btn-marcar-vistos");
-  if (todos) todos.onclick = () => { nuevosCandidatos().forEach(c => state.vistos.add(c.folio)); guardarVistos(); actualizarCampana(); if (!["detalle", "vacante"].includes(state.vista)) render(); };
+  if (todos) todos.onclick = () => { nuevosCandidatos().forEach(c => state.vistos.add(c.folio)); guardarVistos(); actualizarCampana(); if (!["detalle", "vacante", "bandeja"].includes(state.vista)) render(); };
 }
 function cerrarCampana() { state.campanaAbierta = false; document.getElementById("panel-aviso").style.display = "none"; }
 function alternarCampana() {
@@ -707,10 +751,10 @@ function alternarCampana() {
   if (state.campanaAbierta && state.vistos) pintarPanelAviso();
 }
 let temporizadorToast = null;
-function mostrarToast(texto, folio) {
+function mostrarToast(texto, folio, alClic) {
   const t = document.getElementById("toast");
   t.textContent = texto; t.style.display = "block";
-  t.onclick = () => { t.style.display = "none"; abrir(folio); };
+  t.onclick = () => { t.style.display = "none"; if (alClic) alClic(); else abrir(folio); };
   clearTimeout(temporizadorToast);
   temporizadorToast = setTimeout(() => { t.style.display = "none"; }, 9000);
 }
@@ -735,6 +779,7 @@ function iniciarActualizacionAutomatica() {
 // alguien nuevo, o cada REFRESCO_COMPLETO_MINUTOS mientras el panel está visible.
 async function revisarCambios() {
   if (state.refrescando) return;
+  revisarBandeja();
   try {
     const { data, error } = await supa.from("evaluaciones").select("id").order("id", { ascending: false }).limit(1);
     if (error) return;
@@ -821,6 +866,7 @@ async function cargarDatos(opciones = {}) {
       state.detalleVacErr = errDet.code === "PGRST202" ? "Faltan las funciones de vacantes en Supabase. Corre el SQL de vacantes." : (errDet.message || String(errDet));
     }
     procesarNuevos();
+    revisarBandeja();
   } catch (err) {
     console.error(err);
     if (!silencioso) state.error = err.message || String(err);
@@ -835,7 +881,7 @@ async function cargarDatos(opciones = {}) {
   // Refresco automático: solo se redibuja si no se está escribiendo ni hay un cuadro abierto
   const a = document.activeElement;
   const escribiendo = a && ["INPUT", "SELECT", "TEXTAREA"].includes(a.tagName);
-  if (!["detalle", "vacante"].includes(state.vista) && !escribiendo && !state.campanaAbierta) render(); else actualizarEncabezado();
+  if (!["detalle", "vacante", "bandeja"].includes(state.vista) && !escribiendo && !state.campanaAbierta) render(); else actualizarEncabezado();
 }
 
 /* ===================== ACCIONES ===================== */
@@ -979,6 +1025,7 @@ function render() {
   if (state.vista === "lista") { root.innerHTML = renderLista(); bindLista(); return; }
   if (state.vista === "detalle") { root.innerHTML = renderDetalle(); bindDetalle(); return; }
   if (state.vista === "vacante") { root.innerHTML = renderVacante(); bindVacante(); return; }
+  if (state.vista === "bandeja") { root.innerHTML = renderBandeja(); bindBandeja(); return; }
 }
 
 /* ===================== INFORMACIÓN COMPLETA DE LA VACANTE ===================== */
@@ -1583,16 +1630,159 @@ function bindDetalle() {
   if (confirmar) confirmar.onclick = confirmarAgenda;
 }
 
+/* ===================== CONVERSACIONES CON UNA PERSONA (bandeja) ===================== */
+ICO2.chat = svgIco('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>');
+const SB = () => state.bandeja;
+const hora12 = (iso) => new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", hour12: true });
+const fechaHora = (iso) => { const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? hora12(iso) : d.toLocaleDateString("es-MX", { day: "numeric", month: "short" }) + " · " + hora12(iso); };
+function telLegible(t) { const s = String(t || "").replace(/^521/, "52"); return s.length === 12 ? `+${s.slice(0, 2)} ${s.slice(2, 5)} ${s.slice(5, 8)} ${s.slice(8)}` : s; }
+function msgErrorBandeja(e) { return e && e.code === "PGRST202" ? "Faltan las tablas y funciones de conversaciones en Supabase. Corre el SQL de conversaciones (12_persona_y_bandeja.sql)." : ((e && e.message) || String(e)); }
+
+async function revisarBandeja(op = {}) {
+  if (SB().faltan && !op.reintentar) return;
+  try {
+    const { data, error } = await supa.rpc("panel_bandeja_resumen", { p_clave: CONFIG.WEBHOOK_CLAVE });
+    if (error) throw error;
+    if (!data || data.ok !== true) throw new Error((data && data.error) || "Respuesta no válida.");
+    const antes = { pend: SB().conPendientes, ultimo: SB().ultimoId, cargada: SB().cargada };
+    Object.assign(SB(), { faltan: false, error: null, cargada: true, abiertas: data.abiertas, conPendientes: data.con_pendientes, sinLeer: data.sin_leer, ultimoId: data.ultimo_id });
+    if (antes.cargada && data.con_pendientes > antes.pend) mostrarToast("Una persona espera respuesta en Conversaciones", null, () => irA("conversaciones"));
+    actualizarCampana(); actualizarShell();
+    if (state.vista === "bandeja" && (op.recargar || (antes.ultimo !== null && antes.ultimo !== data.ultimo_id))) { await cargarBandeja(); if (state.convSel) await cargarConversacion(state.convSel); }
+  } catch (e) { if (e && e.code === "PGRST202") SB().faltan = true; SB().error = msgErrorBandeja(e); if (state.vista === "bandeja") repintarBandeja(); }
+}
+async function cargarBandeja() {
+  try {
+    const { data, error } = await supa.rpc("panel_bandeja", { p_clave: CONFIG.WEBHOOK_CLAVE });
+    if (error) throw error;
+    if (!data || data.ok !== true) throw new Error((data && data.error) || "Respuesta no válida.");
+    Object.assign(SB(), { lista: data.solicitudes || [], cargada: true, faltan: false, error: null });
+  } catch (e) { if (e && e.code === "PGRST202") SB().faltan = true; SB().error = msgErrorBandeja(e); }
+  if (state.vista === "bandeja") repintarBandeja();
+}
+async function cargarConversacion(tel) {
+  try {
+    const { data, error } = await supa.rpc("panel_conversacion", { p_telefono: tel, p_clave: CONFIG.WEBHOOK_CLAVE });
+    if (error) throw error;
+    if (!data || data.ok !== true) throw new Error((data && data.error) || "Respuesta no válida.");
+    if (state.convSel === tel) state.conv = data;
+  } catch (e) { state.errorMsg = msgErrorBandeja(e); }
+  if (state.vista === "bandeja") repintarBandeja();
+}
+async function abrirConversacion(tel) {
+  state.convSel = tel; state.conv = null; state.errorMsg = ""; state.borradorMsg = "";
+  repintarBandeja();
+  await cargarConversacion(tel);
+  await cargarBandeja(); await revisarBandeja();
+}
+async function accionPersona(accion) {
+  const tel = state.convSel; if (!tel) return;
+  try {
+    const { data, error } = await supa.rpc("panel_persona_accion", { p_telefono: tel, p_accion: accion, p_clave: CONFIG.WEBHOOK_CLAVE });
+    if (error) throw error;
+    if (!data || data.ok !== true) throw new Error((data && data.error) || "No se pudo completar la acción.");
+    state.errorMsg = "";
+    if (accion === "devolver") { state.convSel = null; state.conv = null; }
+    await cargarBandeja(); if (state.convSel) await cargarConversacion(tel); await revisarBandeja();
+  } catch (e) { state.errorMsg = msgErrorBandeja(e); repintarBandeja(); }
+}
+async function enviarMensajePanel() {
+  const ta = document.getElementById("in-mensaje");
+  const texto = (ta ? ta.value : state.borradorMsg).trim();
+  if (!texto || state.enviandoMsg || !state.convSel) return;
+  if (!CONFIG.WEBHOOK_RESPONDER_URL || CONFIG.WEBHOOK_RESPONDER_URL.startsWith("PEGA_AQUI")) { state.errorMsg = "Falta configurar la URL del flujo de n8n (WEBHOOK_RESPONDER_URL)."; repintarBandeja(); return; }
+  state.enviandoMsg = true; state.errorMsg = ""; state.borradorMsg = texto; repintarBandeja();
+  try {
+    let resp;
+    try { resp = await fetch(CONFIG.WEBHOOK_RESPONDER_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ telefono: state.convSel, texto, clave: CONFIG.WEBHOOK_CLAVE }) }); }
+    catch (e) { throw new Error("No se pudo conectar con n8n. Revisa tu conexión a internet."); }
+    let datos = null; try { datos = await resp.json(); } catch (e) {}
+    if (!resp.ok || !datos || datos.ok !== true) {
+      if (datos && datos.error) throw new Error(datos.error);
+      if (resp.status === 404) throw new Error('No se encontró el flujo en n8n. Revisa que "Responder a candidato desde el Panel" esté publicado.');
+      throw new Error("n8n respondió con error " + resp.status + ".");
+    }
+    state.borradorMsg = ""; const caja = document.getElementById("in-mensaje"); if (caja) caja.value = "";   // si no, el repintado volvería a copiar el texto viejo
+    await cargarConversacion(state.convSel); await cargarBandeja(); await revisarBandeja();
+  } catch (err) { state.errorMsg = err.message; }
+  state.enviandoMsg = false; repintarBandeja();
+}
+
+function renderHilo() {
+  if (!state.convSel) return `<div class="hilo-vacio">${ICO2.chat}<p>Elige una conversación para verla y contestar.</p></div>`;
+  const c = state.conv;
+  if (!c) return `<p class="muted" style="padding:24px">${state.errorMsg ? esc(state.errorMsg) : "Cargando conversación…"}</p>`;
+  const s = c.solicitud, cerrada = !!s.cerrada_en;
+  const vence = c.ultimo_entrante_en ? new Date(new Date(c.ultimo_entrante_en).getTime() + 24 * 3600 * 1000) : null;
+  const dentro = !!vence && vence.getTime() > Date.now() && !cerrada;
+  const quien = s.nombre || telLegible(s.telefono);
+  const burbujas = c.mensajes.map(m => `<div class="msg ${esc(m.autor)}"><div class="msg-c">${esc(m.texto || "")}</div><span class="msg-h">${m.autor === "bot" ? "Bot · " : m.autor === "reclutadora" ? "Tú · " : ""}${fechaHora(m.creado_en)}</span></div>`).join("");
+  const limite = vence ? (vence.toDateString() === new Date().toDateString() ? `las ${hora12(vence)}` : `el ${vence.toLocaleDateString("es-MX", { day: "numeric", month: "short" })} a las ${hora12(vence)}`) : "";
+  const compositor = cerrada
+    ? `<div class="compositor"><div class="ventana-cerrada">Esta conversación ya se devolvió al bot.</div></div>`
+    : !dentro
+      ? `<div class="compositor"><div class="ventana-cerrada">Pasaron más de 24 horas desde el último mensaje del candidato. Fuera de ese plazo WhatsApp solo permite enviar plantillas aprobadas, así que por ahora no se puede escribir desde aquí. Cuando el candidato vuelva a escribir, se reabre.</div></div>`
+      : `<div class="compositor"><div class="fila-env"><textarea class="input" id="in-mensaje" rows="2" maxlength="1000" placeholder="Escribe tu mensaje. Lo recibirá por el número oficial." ${state.enviandoMsg ? "disabled" : ""}>${esc(state.borradorMsg)}</textarea>
+           <button class="btn btn-primary" id="btn-enviar-msg" ${state.enviandoMsg || !state.borradorMsg.trim() ? "disabled" : ""}>${state.enviandoMsg ? "Enviando…" : "Enviar"}</button></div>
+           <p class="ventana-nota">Puedes responder hasta ${limite} · Enter envía; Shift + Enter hace un salto de línea.</p>${state.errorMsg ? `<p class="err-msg">${esc(state.errorMsg)}</p>` : ""}</div>`;
+  return `<div class="hilo-cab">
+      <button class="btn btn-ghost btn-volver-conv" id="btn-volver-conv">← Conversaciones</button>
+      <div class="quien"><strong>${esc(quien)}</strong><span>${s.nombre ? esc(telLegible(s.telefono)) + " · " : ""}${esc(s.vacante || "Aún sin vacante")}</span></div>
+      <div class="hilo-acc">${!cerrada && !s.atendida_en ? `<button class="btn" id="btn-atendida">Marcar atendida</button>` : ""}${!cerrada ? `<button class="btn" id="btn-devolver">Devolver al bot</button>` : ""}</div>
+    </div>
+    <div class="mensajes" id="hilo-mensajes">${burbujas || `<p class="muted" style="text-align:center">Todavía no hay mensajes.</p>`}</div>
+    ${compositor}${cerrada && state.errorMsg ? `<p class="err-msg" style="padding:0 18px 14px">${esc(state.errorMsg)}</p>` : ""}`;
+}
+function renderBandeja() {
+  const b = SB();
+  const cab = `<div class="page-head"><div><h1>Conversaciones</h1><p class="muted">Candidatos que pidieron hablar con una persona. Contestas desde aquí y ellos reciben el mensaje por el número oficial de WhatsApp.</p></div><div class="page-actions"><button class="btn btn-primary" id="btn-act-bandeja">Actualizar</button></div></div>`;
+  if (b.faltan) return cab + `<section class="card"><p class="aviso-req" style="margin:0">Faltan las tablas y funciones de conversaciones en Supabase. Corre el SQL de conversaciones (<code>12_persona_y_bandeja.sql</code>) y toca Actualizar.</p></section>`;
+  if (b.error && !b.lista.length) return cab + `<section class="card"><p class="aviso-req" style="margin:0">No se pudieron cargar las conversaciones: ${esc(b.error)}</p></section>`;
+  const items = b.lista.map(s => `<button class="conv-item${state.convSel === s.telefono ? " activo" : ""}" data-tel="${esc(s.telefono)}">
+      <span class="conv-av" aria-hidden="true">${s.nombre ? esc(iniciales(s.nombre)) : "#"}</span>
+      <span class="conv-txt"><span class="conv-top"><strong>${esc(s.nombre || telLegible(s.telefono))}</strong><span class="conv-hora">${fechaHora(s.ultimo_en || s.creado_en)}</span></span>
+        <span class="conv-sub">${esc(s.vacante || "Aún sin vacante")}${s.nombre ? " · " + esc(telLegible(s.telefono)) : ""}</span>
+        <span class="conv-ult">${s.ultimo_autor === "reclutadora" ? "Tú: " : ""}${esc((s.ultimo_texto || "").trim())}</span></span>
+      ${s.sin_leer ? `<span class="conv-n" title="Mensajes sin leer">${s.sin_leer}</span>` : (!s.atendida_en ? `<span class="conv-n esp" title="Sin atender">!</span>` : "")}</button>`).join("");
+  return cab + `<div class="bandeja${state.convSel ? " con-hilo" : ""}">
+    <section class="card lista-conv">${items || `<div class="lista-vacia">${b.cargada ? "Nadie ha pedido hablar con una persona." : "Cargando…"}<br>Cuando un candidato toque «Hablar con persona», aparecerá aquí.</div>`}</section>
+    <section class="card hilo">${renderHilo()}</section></div>`;
+}
+function repintarBandeja() {
+  const root = document.getElementById("view-root"); if (!root || state.vista !== "bandeja") return;
+  const ta = document.getElementById("in-mensaje"); const enfocado = !!ta && document.activeElement === ta; const pos = ta ? ta.selectionStart : 0;
+  if (ta) state.borradorMsg = ta.value;
+  const m = document.getElementById("hilo-mensajes"); const alFinal = !m || (m.scrollHeight - m.scrollTop - m.clientHeight < 70);
+  root.innerHTML = renderBandeja(); bindBandeja();
+  const nuevo = document.getElementById("in-mensaje"); if (nuevo && enfocado) { nuevo.focus(); nuevo.setSelectionRange(pos, pos); }
+  const m2 = document.getElementById("hilo-mensajes"); if (m2 && alFinal) m2.scrollTop = m2.scrollHeight;
+}
+function bindBandeja() {
+  document.querySelectorAll(".conv-item").forEach(el => el.onclick = () => abrirConversacion(el.dataset.tel));
+  const act = document.getElementById("btn-act-bandeja"); if (act) act.onclick = async () => { await revisarBandeja({ reintentar: true, recargar: true }); await cargarBandeja(); };
+  const volver = document.getElementById("btn-volver-conv"); if (volver) volver.onclick = () => { state.convSel = null; state.conv = null; state.errorMsg = ""; repintarBandeja(); };
+  const at = document.getElementById("btn-atendida"); if (at) at.onclick = () => accionPersona("atendida");
+  const dv = document.getElementById("btn-devolver"); if (dv) dv.onclick = () => { if (confirm("¿Devolver esta conversación al bot? El candidato seguirá su solicitud donde se quedó y el bot volverá a contestarle.")) accionPersona("devolver"); };
+  const ta = document.getElementById("in-mensaje");
+  if (ta) {
+    ta.oninput = () => { state.borradorMsg = ta.value; const bt = document.getElementById("btn-enviar-msg"); if (bt) bt.disabled = !ta.value.trim(); };
+    ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviarMensajePanel(); } };
+  }
+  const env = document.getElementById("btn-enviar-msg"); if (env) env.onclick = enviarMensajePanel;
+}
+
 /* ===================== MENÚ LATERAL Y BARRA SUPERIOR (pantallas internas) ===================== */
 const NAV = [
   { id: "vacantes", texto: "Vacantes", icono: ICONO.maletin },
   { id: "candidatos", texto: "Candidatos", icono: ICO2.usuarios },
+  { id: "conversaciones", texto: "Conversaciones", corto: "Chats", icono: ICO2.chat },
   { id: "avanzar", texto: "Para avanzar", corto: "Avanzar", icono: ICONO.check },
-  { id: "entrevistas", texto: "Entrevistas", icono: ICONO.calendario },
+  { id: "entrevistas", texto: "Entrevistas", corto: "Citas", icono: ICONO.calendario },
   { id: "pendientes", texto: "Pendientes", icono: ICONO.reloj },
-  { id: "descartados", texto: "Descartados", icono: ICO2.archivo }
+  { id: "descartados", texto: "Descartados", corto: "Archivo", icono: ICO2.archivo }
 ];
 function navActual() {
+  if (state.vista === "bandeja") return "conversaciones";
   if (state.vista === "vacantes" || state.vista === "vacante") return "vacantes";
   if (state.estadoFiltro === "pendientes") return "pendientes";
   if (state.estadoFiltro === "descartados") return "descartados";
@@ -1602,6 +1792,7 @@ function navActual() {
 }
 function irA(destino) {
   state.agenda = null; state.descartar = null; state.pagina = 1;
+  if (destino === "conversaciones") { state.vista = "bandeja"; state.convSel = null; state.conv = null; state.errorMsg = ""; render(); revisarBandeja({ reintentar: true }); cargarBandeja(); return; }
   if (destino === "vacantes") { state.vista = "vacantes"; render(); return; }
   state.vista = "lista"; state.vacante = "todas"; state.busqueda = ""; state.fechaPreset = "todo";
   state.rec = destino === "avanzar" ? "avanzar" : "todas";
@@ -1618,7 +1809,8 @@ function actualizarShell() {
     avanzar: activos.filter(c => c.rec === "avanzar").length,
     entrevistas: activos.filter(c => c.estado.startsWith("Agendada")).length,
     pendientes: activos.filter(esPendiente).length,
-    descartados: state.evaluaciones.length - activos.length
+    descartados: state.evaluaciones.length - activos.length,
+    conversaciones: state.bandeja.conPendientes
   };
   const actual = navActual();
   sb.querySelectorAll("[data-nav]").forEach(b => { b.classList.toggle("activo", b.dataset.nav === actual); if (b.dataset.nav === actual) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
@@ -1626,9 +1818,9 @@ function actualizarShell() {
     const n = cuenta[s.dataset.count];
     s.style.display = state.loading ? "none" : "";
     s.textContent = n;
-    s.classList.toggle("alerta", s.dataset.count === "pendientes" && n > 0);
+    s.classList.toggle("alerta", ["pendientes", "conversaciones"].includes(s.dataset.count) && n > 0);
   });
-  const titulos = { vacantes: "Vacantes", vacante: "Detalle de vacante", detalle: "Perfil del candidato" };
+  const titulos = { vacantes: "Vacantes", vacante: "Detalle de vacante", detalle: "Perfil del candidato", bandeja: "Conversaciones" };
   const t = document.getElementById("topbar-title");
   if (t) t.textContent = titulos[state.vista] || (NAV.find(n => n.id === actual) || {}).texto || "Candidatos";
   const g = document.getElementById("buscar-global");
