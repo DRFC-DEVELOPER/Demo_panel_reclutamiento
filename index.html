@@ -1036,6 +1036,15 @@ function faltaDef(id) {
   if (!d.horario) faltan.push("horario");
   return faltan.join(" · ");
 }
+function nombreImagen(v) {
+  const ext = ((v.imagen_url || "").split("?")[0].match(/\.(jpe?g|png|webp|gif)$/i) || [".jpg"])[0].toLowerCase();
+  return "Vacante-" + String(v.titulo || "imagen").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") + ext;
+}
+function urlDescarga(v) {
+  const u = v.imagen_url || "";
+  return u + (u.includes("?") ? "&" : "?") + "download=" + encodeURIComponent(nombreImagen(v));
+}
+
 function renderVacante() {
   const v = state.vacantes.find(x => x.id === state.vacanteSel);
   const volver = `<button class="btn btn-ghost" id="btn-volver-vac2" style="margin-bottom:14px;padding-left:0">← Vacantes</button>`;
@@ -1050,13 +1059,14 @@ function renderVacante() {
 
   const publicada = marco("Información publicada", `
       <dl style="margin:0 0 14px;display:grid;grid-template-columns:110px 1fr;gap:10px 14px">
-        ${fila("Estado", v.activa === false ? "Inactiva (no se ofrece a los candidatos)" : "Activa")}
+        ${fila("Estado", `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button type="button" role="switch" id="sw-activa" aria-checked="${v.activa === false ? "false" : "true"}" aria-label="Habilitar o deshabilitar la vacante ${esc(v.titulo)}" style="position:relative;width:46px;height:26px;border-radius:13px;border:0;cursor:pointer;padding:0;flex:none;background:${v.activa === false ? "#B8C4CE" : "#16a34a"};transition:background .15s"><span style="position:absolute;top:3px;left:${v.activa === false ? "3px" : "23px"};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s"></span></button><strong id="sw-activa-txt" style="font-size:14px">${v.activa === false ? "Deshabilitada" : "Habilitada"}</strong></div><span id="sw-activa-sub" class="muted" style="display:block;font-size:12.5px;margin-top:6px">${v.activa === false ? "No se ofrece a los candidatos en el bot." : "El bot la ofrece a los candidatos."}</span><span id="sw-activa-err" style="display:none;font-size:12.5px;margin-top:6px;color:#b42318"></span>`)}
         ${fila("Sueldo", v.salario ? esc(v.salario) : `<span class="muted">Sin sueldo publicado</span>`)}
-        ${fila("Requisitos", v.requisitos ? `<span style="white-space:pre-wrap">${esc(v.requisitos)}</span>` : `<span class="muted">Sin requisitos cargados</span>`)}
-        ${fila("Imagen", v.imagen_url ? `<button type="button" id="btn-ampliar-img" title="Ampliar imagen" aria-label="Ampliar la imagen de la vacante ${esc(v.titulo)}" style="display:block;padding:0;border:0;background:none;cursor:zoom-in;text-align:left"><img src="${esc(v.imagen_url)}" alt="Imagen de la vacante ${esc(v.titulo)}" style="max-width:100%;max-height:300px;object-fit:contain;border:1px solid var(--color-divider)"></button><span class="muted" style="display:block;font-size:12.5px;margin-top:6px">Toca la imagen para verla más grande.</span>` : `<span class="muted">Sin imagen: el bot manda solo el texto</span>`)}
+        ${fila("Requisitos", `<textarea class="input" id="in-requisitos" rows="6" maxlength="2000" placeholder="Sin requisitos cargados" style="resize:vertical;width:100%">${esc(v.requisitos || "")}</textarea><div style="display:flex;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary" id="btn-guardar-req">Guardar requisitos</button><span id="req-msg" style="font-size:13.5px"></span></div><span class="muted" style="display:block;font-size:12.5px;margin-top:6px">Es lo que el bot muestra a los candidatos. Se aplica de inmediato.</span>`)}
+        ${fila("Imagen", v.imagen_url ? `<button type="button" id="btn-ampliar-img" title="Ampliar imagen" aria-label="Ampliar la imagen de la vacante ${esc(v.titulo)}" style="display:block;padding:0;border:0;background:none;cursor:zoom-in;text-align:left"><img src="${esc(v.imagen_url)}" alt="Imagen de la vacante ${esc(v.titulo)}" style="max-width:100%;max-height:300px;object-fit:contain;border:1px solid var(--color-divider)"></button><span class="muted" style="display:block;font-size:12.5px;margin-top:6px">Toca la imagen para verla más grande.</span><a class="btn btn-secondary" id="btn-descargar-img" href="${esc(urlDescarga(v))}" download="${esc(nombreImagen(v))}" style="margin-top:10px;display:inline-block">Descargar imagen ↓</a>` : `<span class="muted">Sin imagen: el bot manda solo el texto</span>`)}
+        ${fila("Cambiar imagen", `<input type="file" id="in-img-nueva" accept="image/jpeg,image/png" style="display:none"><button type="button" class="btn btn-secondary" id="btn-subir-img">Subir imagen nueva</button><span id="img-msg" style="display:block;font-size:13.5px;margin-top:8px"></span><span class="muted" style="display:block;font-size:12.5px;margin-top:6px">JPG o PNG de hasta 5 MB. El bot la usa de inmediato; no hay que tocar la hoja ni Supabase.</span>`)}
       </dl>
       <a class="btn btn-secondary" href="${esc(CONFIG.URL_HOJA_VACANTES)}" target="_blank" rel="noopener">Editar en la hoja de vacantes ↗</a>
-      <p class="muted" style="font-size:12.5px;margin:10px 0 0">Título, requisitos, sueldo, imagen y estado se editan en la hoja. Se reflejan en el bot en unos 15 minutos.</p>`);
+      <p class="muted" style="font-size:12.5px;margin:10px 0 0">Título y sueldo se editan en la hoja y se reflejan en el bot en unos 15 minutos. La imagen, los requisitos y el estado (habilitada o deshabilitada) se cambian aquí y aplican de inmediato; ya no se toman de la hoja.</p>`);
 
   const criterios = d.criterios || [];
   const base = criterios.filter(c => !c.es_plus), extras = criterios.filter(c => c.es_plus);
@@ -1127,6 +1137,58 @@ function bindVacante() {
   if (ver && v) ver.onclick = () => { state.vista = "lista"; state.vacante = v.titulo; state.rec = "todas"; state.busqueda = ""; state.estadoFiltro = "activos"; render(); };
   const ampliar = document.getElementById("btn-ampliar-img");
   if (ampliar && v) ampliar.onclick = () => abrirVisorImagen(v.imagen_url, "Imagen de la vacante " + v.titulo);
+  const bSub = document.getElementById("btn-subir-img"), inImg = document.getElementById("in-img-nueva");
+  if (bSub && inImg && v) {
+    bSub.onclick = () => inImg.click();
+    inImg.onchange = async () => {
+      const f = inImg.files && inImg.files[0]; if (!f) return;
+      const msg = document.getElementById("img-msg");
+      const pinta = (ok, t) => { msg.textContent = t; msg.style.color = ok ? "#16a34a" : "#b42318"; };
+      if (!/^image\/(jpeg|png)$/.test(f.type)) { inImg.value = ""; return pinta(false, "Solo se aceptan imágenes JPG o PNG."); }
+      if (f.size > 5 * 1024 * 1024) { inImg.value = ""; return pinta(false, "La imagen pesa más de 5 MB."); }
+      bSub.disabled = true; bSub.textContent = "Subiendo…"; msg.textContent = "";
+      try {
+        const fd = new FormData(); fd.append("vacante_id", v.id); fd.append("clave", CONFIG.WEBHOOK_CLAVE); fd.append("file", f);
+        const r = await fetch(CONFIG.SUPABASE_URL + "/functions/v1/subir-imagen-vacante", { method: "POST", headers: { apikey: CONFIG.SUPABASE_ANON_KEY }, body: fd });
+        const data = await r.json().catch(() => null);
+        if (!r.ok || !data || data.ok !== true) throw new Error((data && data.error) || "No se pudo subir la imagen.");
+        v.imagen_url = data.imagen_url; render();
+      } catch (e) {
+        pinta(false, e.message || String(e)); bSub.disabled = false; bSub.textContent = "Subir imagen nueva"; inImg.value = "";
+      }
+    };
+  }
+  const gReq = document.getElementById("btn-guardar-req");
+  if (gReq && v) gReq.onclick = async () => {
+    const msg = document.getElementById("req-msg"), txt = document.getElementById("in-requisitos");
+    const pinta = (ok, t) => { msg.textContent = t; msg.style.color = ok ? "#16a34a" : "#b42318"; };
+    gReq.disabled = true; gReq.textContent = "Guardando…"; msg.textContent = "";
+    try {
+      const { data, error } = await supa.rpc("panel_guardar_requisitos", { p_vacante_id: v.id, p_requisitos: txt.value, p_clave: CONFIG.WEBHOOK_CLAVE });
+      if (error) throw new Error(error.code === "PGRST202" ? "Falta la función de requisitos en Supabase." : (error.message || "No se pudo conectar con la base de datos."));
+      if (!data || data.ok !== true) throw new Error((data && data.error) || "No se pudo guardar.");
+      v.requisitos = data.requisitos; txt.value = data.requisitos;
+      pinta(true, "Guardado.");
+    } catch (e) { pinta(false, e.message || String(e)); }
+    gReq.disabled = false; gReq.textContent = "Guardar requisitos";
+  };
+  const sw = document.getElementById("sw-activa");
+  if (sw && v) sw.onclick = async () => {
+    const nuevo = v.activa === false;
+    const err = document.getElementById("sw-activa-err");
+    err.style.display = "none"; sw.disabled = true; sw.style.opacity = ".6";
+    try {
+      const { data, error } = await supa.rpc("panel_cambiar_estado_vacante", { p_vacante_id: v.id, p_activa: nuevo, p_clave: CONFIG.WEBHOOK_CLAVE });
+      if (error) throw new Error(error.code === "PGRST202" ? "Falta la función del interruptor en Supabase." : (error.message || String(error)));
+      if (!data || data.ok === false) throw new Error((data && data.error) || "No se pudo cambiar el estado.");
+      v.activa = data.activa;
+      if (state.vacantesDetalle[v.id]) state.vacantesDetalle[v.id].activa = data.activa;
+      render();
+    } catch (e) {
+      err.textContent = "No se guardó: " + (e.message || e); err.style.display = "block";
+      sw.disabled = false; sw.style.opacity = "";
+    }
+  };
   const guardar = document.getElementById("btn-guardar-vac");
   if (!guardar || !v) return;
   guardar.onclick = async () => {
